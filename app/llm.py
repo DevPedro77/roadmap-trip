@@ -1,13 +1,8 @@
 """Prompt e modelo — fonte unica usada pelo consumidor e pelo main.py."""
-import os
-
-from dotenv import load_dotenv
 from langchain.prompts import PromptTemplate
 from langchain_openai import ChatOpenAI
 
-load_dotenv()
-
-MODELO = "gpt-5.4-mini"
+from app.config import LLM_TIMEOUT, MODELO, OPENAI_API_KEY
 
 modelo_de_prompt = PromptTemplate.from_template("""
   Crie um roteiro de Viagem de {dias} dias,
@@ -18,7 +13,13 @@ modelo_de_prompt = PromptTemplate.from_template("""
 llm = ChatOpenAI(
     model=MODELO,
     temperature=0.5,
-    api_key=os.getenv("OPENAI_API_KEY"),
+    api_key=OPENAI_API_KEY,
+    # Sem timeout, uma chamada travada passa do visibility timeout e a
+    # mensagem volta pra fila -> o roteiro e gerado (e pago) duas vezes.
+    timeout=LLM_TIMEOUT,
+    # Erros transitorios (429, 5xx) sao retentados aqui, sem devolver a
+    # mensagem pra fila.
+    max_retries=2,
 )
 
 
